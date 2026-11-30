@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping build Infinity Copilot.
+Thanks for helping build INQORA.
 
 ## Ground rules
 

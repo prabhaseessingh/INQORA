@@ -1,0 +1,1 @@
+{"root":["./src/config.ts","./src/main.tsx","./src/ai/bench.ts","./src/ai/engine.ts","./src/ai/models.ts","./src/ai/redact.ts","./src/components/logo.tsx","./src/lib/backend.ts","./src/lib/firebase.ts","./src/lib/ledger.ts","./src/pages/console.tsx","./src/pages/landing.tsx"],"version":"5.9.3"}

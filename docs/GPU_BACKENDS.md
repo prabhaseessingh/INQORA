@@ -1,6 +1,6 @@
 # GPU backends
 
-Infinity Copilot controls GPU workspaces through one adapter interface. The app ships with a **free mock backend**, so it is fully usable without any paid service.
+INQORA controls GPU workspaces through one adapter interface. The app ships with a **free mock backend**, so it is fully usable without any paid service.
 
 ## Interface
 

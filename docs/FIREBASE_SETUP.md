@@ -6,7 +6,7 @@ About 15 minutes from an empty Firebase project to a running app.
 
 1. Go to the [Firebase console](https://console.firebase.google.com) and create a project.
 2. Add a **Web app** and copy its config object.
-3. Copy `.env.example` to `.env.local` and fill in the values.
+3. Paste the config object into `src/config.ts`.
 
 ## 2. Firebase AI Logic
 
@@ -20,7 +20,7 @@ npm install firebase@latest
 
 ## 3. App Check (required)
 
-1. In **App Check**, register the web app with **reCAPTCHA Enterprise** and copy the site key into `VITE_RECAPTCHA_SITE_KEY`.
+1. In **App Check**, register the web app with **reCAPTCHA Enterprise** and put the site key in `recaptchaSiteKey` in `src/config.ts`.
 2. In the **APIs** tab, make sure enforcement is on for Firebase AI Logic.
 3. For local development, the app sets this before initialising App Check:
 
@@ -73,19 +73,14 @@ The app's **Prepare on-device model** button calls `model.initializeDeviceModel(
 ## 8. Deploy
 
 ```bash
-npm run build
-firebase deploy --only hosting
+git push   # Render rebuilds from main (see render.yaml)
 ```
 
-## Environment variables
+## Configuration files
 
-| Variable | Purpose |
+| File | Purpose |
 | --- | --- |
-| `VITE_FIREBASE_API_KEY` | Web config |
-| `VITE_FIREBASE_AUTH_DOMAIN` | Web config |
-| `VITE_FIREBASE_PROJECT_ID` | Web config |
-| `VITE_FIREBASE_STORAGE_BUCKET` | Web config |
-| `VITE_FIREBASE_MESSAGING_SENDER_ID` | Web config |
-| `VITE_FIREBASE_APP_ID` | Web config |
-| `VITE_RECAPTCHA_SITE_KEY` | App Check provider |
-| `VITE_GPU_BACKEND` | `mock` (default), `infinity`, `colab` or `runpod` |
+| `src/config.ts` | Firebase web config and the reCAPTCHA Enterprise site key (public identifiers) |
+| `remoteconfig.template.json` | Remote Config defaults |
+| `firestore.rules` | Firestore security rules |
+| `render.yaml` | Render static-site blueprint with SPA rewrite |

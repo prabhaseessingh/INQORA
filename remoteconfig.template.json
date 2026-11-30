@@ -1,0 +1,94 @@
+{
+  "parameters": {
+    "routing_mode": {
+      "defaultValue": {
+        "value": "balanced"
+      },
+      "valueType": "STRING"
+    },
+    "routing_mode_locked": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "valueType": "BOOLEAN"
+    },
+    "routing_threshold": {
+      "defaultValue": {
+        "value": "0.75"
+      },
+      "valueType": "NUMBER"
+    },
+    "device_token_limit": {
+      "defaultValue": {
+        "value": "8000"
+      },
+      "valueType": "NUMBER"
+    },
+    "fewshot_max_examples": {
+      "defaultValue": {
+        "value": "6"
+      },
+      "valueType": "NUMBER"
+    },
+    "cloud_model": {
+      "defaultValue": {
+        "value": "gemini-3.5-flash-lite"
+      },
+      "valueType": "STRING"
+    },
+    "approval_required_at": {
+      "defaultValue": {
+        "value": "high"
+      },
+      "valueType": "STRING"
+    },
+    "long_job_hours": {
+      "defaultValue": {
+        "value": "2"
+      },
+      "valueType": "NUMBER"
+    },
+    "credit_cap_session": {
+      "defaultValue": {
+        "value": "50"
+      },
+      "valueType": "NUMBER"
+    },
+    "credit_warn_ratio": {
+      "defaultValue": {
+        "value": "0.8"
+      },
+      "valueType": "NUMBER"
+    },
+    "cloud_cost_per_call": {
+      "defaultValue": {
+        "value": "0.0004"
+      },
+      "valueType": "NUMBER"
+    },
+    "usd_to_inr": {
+      "defaultValue": {
+        "value": "84"
+      },
+      "valueType": "NUMBER"
+    },
+    "injection_scan_enabled": {
+      "defaultValue": {
+        "value": "true"
+      },
+      "valueType": "BOOLEAN"
+    },
+    "gpu_price_table": {
+      "defaultValue": {
+        "value": "{\"T4\": 1, \"L4\": 2, \"A10G\": 3, \"A100\": 8, \"H100\": 14}"
+      },
+      "valueType": "JSON"
+    },
+    "risk_policy": {
+      "defaultValue": {
+        "value": "{\"show_usage\": \"low\", \"estimate_cost\": \"low\", \"explain_log\": \"low\", \"list_workspaces\": \"low\", \"render\": \"medium\", \"export\": \"medium\", \"train\": \"medium\", \"start_job\": \"medium\", \"handoff\": \"medium\", \"stop_job\": \"high\", \"delete_files\": \"high\", \"delete_workspace\": \"high\"}"
+      },
+      "valueType": "JSON"
+    }
+  }
+}

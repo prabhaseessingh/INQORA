@@ -1,6 +1,6 @@
 # Architecture
 
-Infinity Copilot is a client-heavy web app (Chrome) with an Android companion. All AI runs through **Firebase AI Logic**, which chooses between **Gemini Nano on the device** and **Gemini in the cloud**. There is no custom AI server.
+INQORA is a client-heavy web app (Chrome) with an Android companion. All AI runs through **Firebase AI Logic**, which chooses between **Gemini Nano on the device** and **Gemini in the cloud**. There is no custom AI server.
 
 ## System overview
 
@@ -116,7 +116,7 @@ import { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode } from "fireb
 const app = initializeApp(firebaseConfig);
 
 initializeAppCheck(app, {
-  provider: new ReCaptchaEnterpriseProvider(import.meta.env.VITE_RECAPTCHA_SITE_KEY),
+  provider: new ReCaptchaEnterpriseProvider(recaptchaSiteKey),
   isTokenAutoRefreshEnabled: true,
 });
 
@@ -139,7 +139,7 @@ export const privateModel = getGenerativeModel(ai, {
 });
 ```
 
-Every response exposes `response.inferenceSource` (`ON_DEVICE` or `IN_CLOUD`), which is what the ledger records.
+Every response exposes `response.inferenceSource` (`"on_device"` or `"in_cloud"`, the `InferenceSource` constants), which is what the ledger records.
 
 ## On-device constraints we design around
 

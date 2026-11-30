@@ -29,7 +29,7 @@ examples/{exampleId}            # redacted few-shot examples, shared
 | --- | --- | --- |
 | `at` | timestamp | |
 | `task` | string | `parse`, `redact`, `risk`, `preview`, `scan`, `plan`, `log` |
-| `source` | string | `ON_DEVICE` or `IN_CLOUD`, from `response.inferenceSource` |
+| `source` | string | `on_device`, `in_cloud` or `local_rules`, from `response.inferenceSource` |
 | `reason` | string | `confident`, `low_confidence`, `long_context`, … |
 | `confidence` | number | Router confidence, if any |
 | `redactions` | map | Counts per category, never the original values |

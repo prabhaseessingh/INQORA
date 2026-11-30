@@ -1,6 +1,6 @@
 # Hybrid routing
 
-Most hybrid apps route on availability: *use the device model if it exists, otherwise the cloud.* Infinity Copilot routes on **difficulty and uncertainty**. The on-device model is the first reader of every request and decides for itself whether it is good enough.
+Most hybrid apps route on availability: *use the device model if it exists, otherwise the cloud.* INQORA routes on **difficulty and uncertainty**. The on-device model is the first reader of every request and decides for itself whether it is good enough.
 
 ## 1. Structured parse with self-reported confidence
 
