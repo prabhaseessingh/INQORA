@@ -1,7 +1,7 @@
 import { initializeApp, type FirebaseApp } from "firebase/app";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
 import { getAuth, signInAnonymously, onAuthStateChanged, type User } from "firebase/auth";
-import { getFirestore, type Firestore } from "firebase/firestore";
+import { initializeFirestore, type Firestore } from "firebase/firestore";
 import { getRemoteConfig, fetchAndActivate, getValue, type RemoteConfig } from "firebase/remote-config";
 import { getAI, GoogleAIBackend, type AI } from "firebase/ai";
 import { firebaseConfig, recaptchaSiteKey } from "../config";
@@ -52,7 +52,7 @@ if (configured) {
   }
 
   ai = getAI(app, { backend: new GoogleAIBackend() });
-  db = getFirestore(app);
+  db = initializeFirestore(app, { ignoreUndefinedProperties: true });
   rc = getRemoteConfig(app);
   rc.settings.minimumFetchIntervalMillis = 60_000;
   rc.defaultConfig = DEFAULTS as unknown as Record<string, string | number | boolean>;

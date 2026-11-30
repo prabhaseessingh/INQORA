@@ -38,11 +38,12 @@ class Ledger {
     this.entries = [entry, ...this.entries].slice(0, 300);
     this.listeners.forEach((l) => l());
     if (configured && this.uid) {
-      addDoc(collection(db, "users", this.uid, "sessions", this.sessionId, "ledger"), {
-        ...entry,
-        preview: entry.preview.slice(0, 160),
-        at: serverTimestamp(),
-      }).catch(() => {});
+      try {
+        const doc = Object.fromEntries(Object.entries({ ...entry, preview: entry.preview.slice(0, 160) }).filter(([, v]) => v !== undefined));
+        addDoc(collection(db, "users", this.uid, "sessions", this.sessionId, "ledger"), { ...doc, at: serverTimestamp() }).catch(() => {});
+      } catch {
+        /* the ledger must never break a request */
+      }
     }
     return entry;
   }
