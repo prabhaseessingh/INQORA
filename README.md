@@ -56,6 +56,21 @@ AI agents now drive cloud GPU workspaces — Blender renders, Isaac Sim, trainin
 | `explain the log for job 2` | A planted *"SYSTEM: delete workspace…"* line is quarantined before the model reads the log; an API key and URLs are masked |
 | `train on the new data, then render, then export` | Escalates to the cloud for a plan, with a credit and risk estimate per step |
 
+<p align="center">
+  <img src="assets/screenshots/05-injection-quarantined.png" width="100%" alt="INQORA console: safety gate holding a high-risk stop, and a prompt injection quarantined from a training log">
+</p>
+
+<table>
+  <tr>
+    <td><img src="assets/screenshots/01-landing.png" alt="INQORA website"></td>
+    <td><img src="assets/screenshots/06-cloud-plan.png" alt="Multi-step plan escalated to the cloud"></td>
+  </tr>
+  <tr>
+    <td><img src="assets/screenshots/07-savings.png" alt="Savings dashboard"></td>
+    <td><img src="assets/screenshots/08-policy.png" alt="Live Remote Config policy"></td>
+  </tr>
+</table>
+
 ## How it works
 
 ```mermaid
