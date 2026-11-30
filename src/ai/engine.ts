@@ -123,6 +123,17 @@ Request: ${input}
 JSON:`;
 }
 
+function clean(c: Command | null): Command | null {
+  if (!c) return c;
+  for (const k of ["workspace", "job_id", "gpu", "target"] as const) {
+    const v = String(c[k] ?? "");
+    c[k] = v === "null" || v === "undefined" || v === "none" ? "" : v;
+  }
+  if (c.workspace && !backend.findWorkspace(c.workspace)) c.workspace = "";
+  c.hours = Number(c.hours) || 0;
+  return c;
+}
+
 // ---------- Types for the UI ----------
 
 export type Risk = "low" | "medium" | "high";
@@ -282,7 +293,7 @@ export async function handle(input: string, mode: RoutingMode, uid: string | nul
 
     if (!longInput) {
       const r = await generate(modelFor(mode, CommandSchema), routerPrompt(input));
-      cmd = parseJson<Command>(r.text);
+      cmd = clean(parseJson<Command>(r.text));
       if (cmd) cmd.confidence = Math.max(0, Math.min(1, Number(cmd.confidence) || 0));
       if (r.source === "in_cloud" && mode === "balanced") reason = "device_unavailable";
       else if (mode === "max_quality") reason = "mode_max_quality";
@@ -313,7 +324,7 @@ export async function handle(input: string, mode: RoutingMode, uid: string | nul
       turn.redacted = red.text;
       turn.steps.push({ label: "Redact", source: "local_rules", detail: countOf(red.counts) ? `${countOf(red.counts)} item(s) masked` : "nothing sensitive found" });
       const r = await generate(Models.onlyCloud(CommandSchema), routerPrompt(red.text));
-      const cloudCmd = parseJson<Command>(r.text);
+      const cloudCmd = clean(parseJson<Command>(r.text));
       record("parse", r, reason, { confidence: cloudCmd?.confidence, redactions: red.counts, preview: cloudCmd?.intent ?? "invalid" });
       turn.steps.push({ label: "Escalated parse", source: r.source, detail: cloudCmd ? `${cloudCmd.intent} · confidence ${Number(cloudCmd.confidence).toFixed(2)}` : "invalid JSON" });
       if (cloudCmd) {

@@ -7,7 +7,7 @@ export type RoutingMode = "private" | "balanced" | "max_quality";
 const cache = new Map<string, GenerativeModel>();
 
 function model(key: string, mode: (typeof InferenceMode)[keyof typeof InferenceMode], schema?: object): GenerativeModel {
-  const k = `${key}:${mode}:${cfg("cloud_model")}`;
+  const k = `${key}:${mode}:${cfg("cloud_model")}:${schema ? JSON.stringify(schema) : "text"}`;
   let m = cache.get(k);
   if (!m) {
     m = getGenerativeModel(ai, {
