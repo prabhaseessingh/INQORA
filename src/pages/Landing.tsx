@@ -14,9 +14,9 @@ const FEED = [
 ];
 
 function LiveFeed() {
-  const [n, setN] = useState(1);
+  const [n, setN] = useState(3);
   useEffect(() => {
-    const t = setInterval(() => setN((x) => (x >= FEED.length ? 1 : x + 1)), 1600);
+    const t = setInterval(() => setN((x) => (x >= FEED.length ? 3 : x + 1)), 1800);
     return () => clearInterval(t);
   }, []);
   return (
