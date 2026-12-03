@@ -16,6 +16,7 @@ export interface Approval {
   preview: string;
   credits: number;
   input: string;
+  command?: Record<string, unknown>;
   status: ApprovalStatus;
   decidedOn?: "console" | "phone";
   result?: string;

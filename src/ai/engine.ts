@@ -347,7 +347,7 @@ export async function handle(input: string, mode: RoutingMode, uid: string | nul
       turn.steps.push({ label: "Escalated parse", source: r.source, detail: cloudCmd ? `${cloudCmd.intent} · confidence ${Number(cloudCmd.confidence).toFixed(2)}` : "invalid JSON" });
       if (cloudCmd) {
         cloudCmd.workspace = restore(cloudCmd.workspace || "", red.map);
-        if (!cmd || cmd.intent !== cloudCmd.intent || cmd.job_id !== cloudCmd.job_id) {
+        if (cmd && (cmd.intent !== cloudCmd.intent || cmd.job_id !== cloudCmd.job_id)) {
           if (cloudCmd.intent !== "plan" && cloudCmd.intent !== "unknown") {
             saveExample({ input: red.text, parse: { intent: cloudCmd.intent, workspace: cloudCmd.workspace, job_id: cloudCmd.job_id, gpu: cloudCmd.gpu, hours: cloudCmd.hours, target: cloudCmd.target } }, uid);
             turn.steps.push({ label: "Learn", source: "local_rules", detail: "correction saved as a few-shot example for the on-device model" });

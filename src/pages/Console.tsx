@@ -5,7 +5,7 @@ import { backend, workspaceOf } from "../lib/backend";
 import { cfg, cfgJson, configured, ensureUser, loadRemoteConfig } from "../lib/firebase";
 import { ledger, type LedgerEntry } from "../lib/ledger";
 import { deviceAvailability, prepareDeviceModel, type DeviceState, type RoutingMode } from "../ai/models";
-import { askAboutImage, execute, handle, learnedCount, loadExamples, type Turn } from "../ai/engine";
+import { askAboutImage, execute, handle, learnedCount, loadExamples, type Action, type Turn } from "../ai/engine";
 import { createApproval, decide as decideApproval, markDone, pairId, phoneLink, watchApprovals, type Approval } from "../lib/approvals";
 import { offlineQueue } from "../lib/offline";
 import QRCode from "qrcode";
@@ -60,6 +60,7 @@ export default function Console() {
   const [pair] = useState(() => pairId());
   const [approvals, setApprovals] = useState<Approval[]>([]);
   const turnsRef = useRef<Turn[]>([]);
+  const handled = useRef(new Set<string>());
   turnsRef.current = turns;
   const fileRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -88,6 +89,14 @@ export default function Console() {
       setApprovals(list);
       for (const a of list) {
         const t = turnsRef.current.find((x) => x.id === a.id);
+        // Approved while this console was closed: run it now from the stored command.
+        if (!t && a.status === "approved" && a.command && !handled.current.has(a.id)) {
+          handled.current.add(a.id);
+          const act: Action = { command: a.command as unknown as Action["command"], risk: a.risk as Action["risk"], preview: a.preview, credits: a.credits, needsApproval: true, status: "approved" };
+          execute(act);
+          markDone(pair, a.id, act.result ?? "Done.").catch(() => {});
+          continue;
+        }
         if (!t?.action || t.action.status !== "pending") continue;
         if (a.status === "approved") {
           const act = { ...t.action };
@@ -142,7 +151,7 @@ export default function Console() {
       }),
     );
     if (done.action?.status === "pending" && uid) {
-      createApproval(pair, { id: done.id, intent: done.action.command.intent, risk: done.action.risk, preview: done.action.preview, credits: done.action.credits, input: q }).catch(() => {});
+      createApproval(pair, { id: done.id, intent: done.action.command.intent, risk: done.action.risk, preview: done.action.preview, credits: done.action.credits, input: q, command: { ...done.action.command } }).catch(() => {});
     }
     setBusy(false);
   }
