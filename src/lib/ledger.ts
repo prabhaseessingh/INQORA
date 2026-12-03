@@ -2,7 +2,7 @@ import { addDoc, collection, serverTimestamp } from "firebase/firestore";
 import { configured, db } from "./firebase";
 
 export type Source = "on_device" | "in_cloud" | "local_rules";
-export type Task = "parse" | "redact" | "risk" | "preview" | "scan" | "plan" | "log" | "answer" | "bench";
+export type Task = "parse" | "redact" | "risk" | "preview" | "scan" | "plan" | "log" | "answer" | "bench" | "vision";
 
 export interface LedgerEntry {
   id: string;

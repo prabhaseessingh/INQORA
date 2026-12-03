@@ -11,6 +11,7 @@ users/{uid}
 ├── queue/{commandId}
 └── approvals/{approvalId}
 examples/{exampleId}            # redacted few-shot examples, shared
+pairs/{pairId}/approvals/{id}   # approval queue shared by a console and its paired phones
 ```
 
 ## Collections
@@ -39,8 +40,8 @@ examples/{exampleId}            # redacted few-shot examples, shared
 ### `…/commands/{commandId}`
 `intent`, `args`, `risk`, `preview`, `estCredits`, `status` (`queued`, `awaiting_approval`, `running`, `done`, `rejected`, `failed`), `approvedBy`, `result`.
 
-### `users/{uid}/approvals/{approvalId}`
-`commandId`, `preview`, `risk`, `estCredits`, `createdAt`, `decision` (`pending`, `approved`, `rejected`), `decidedAt`, `decidedOn` (`web`, `android`).
+### `pairs/{pairId}/approvals/{id}`
+`intent`, `risk`, `preview`, `credits`, `input`, `status` (`pending`, `approved`, `rejected`, `done`), `decidedOn` (`console`, `phone`), `decidedAt`, `result`, `createdAt`. The pair ID is a 28-character random value shared only through the console's QR code or link.
 
 ### `users/{uid}/queue/{commandId}`
 Offline commands, written while offline and drained when connectivity returns.
@@ -59,25 +60,4 @@ Offline commands, written while offline and drained when connectivity returns.
 
 ## Security rules
 
-```
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{db}/documents {
-
-    function signedIn() { return request.auth != null; }
-    function owner(uid) { return signedIn() && request.auth.uid == uid; }
-
-    match /users/{uid}/{document=**} {
-      allow read, write: if owner(uid);
-    }
-
-    match /examples/{id} {
-      allow read: if signedIn();
-      allow create: if signedIn()
-        && request.resource.data.createdBy == request.auth.uid
-        && request.resource.data.input.size() < 2000;
-      allow update, delete: if false;
-    }
-  }
-}
-```
+The deployed rules are in [`firestore.rules`](../firestore.rules). In short: user documents are owner-only; `examples/` is create-only with size limits; approval queues accept only status changes and only from signed-in devices holding the pair ID.

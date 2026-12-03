@@ -30,6 +30,7 @@ export interface GpuBackend {
   stopJob(jobId: string): Job | undefined;
   logs(jobId: string): string;
   handoff(workspaceId: string, to: string): void;
+  screenshot(jobId: string): string;
 }
 
 const VRAM: Record<GpuType, number> = { T4: 16, L4: 24, A10G: 24, A100: 80, H100: 80 };
@@ -126,6 +127,11 @@ class MockBackend implements GpuBackend {
   handoff(workspaceId: string, _to: string) {
     void workspaceId;
     this.emit();
+  }
+
+  /** URL of the latest rendered frame (PNG) for a job's viewport. */
+  screenshot(jobId: string): string {
+    return jobId === "3" ? "/renders/shot14_f228.png" : "/renders/shot12_f120.png";
   }
 
   logs(jobId: string): string {

@@ -9,6 +9,20 @@ service cloud.firestore {
       allow read, write: if owner(uid);
     }
 
+    // Approval queues shared between a console and the phones it paired with.
+    // The pair ID is a long random value that only those devices hold.
+    match /pairs/{pairId}/approvals/{id} {
+      allow read: if signedIn() && pairId.size() >= 20;
+      allow create: if signedIn() && pairId.size() >= 20
+        && request.resource.data.status == "pending"
+        && request.resource.data.preview is string
+        && request.resource.data.preview.size() < 600;
+      allow update: if signedIn() && pairId.size() >= 20
+        && request.resource.data.status in ["approved", "rejected", "done"]
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "decidedOn", "decidedAt", "result"]);
+      allow delete: if false;
+    }
+
     // Redacted few-shot examples shared across users (cloud-teaches-local loop).
     match /examples/{id} {
       allow read: if signedIn();

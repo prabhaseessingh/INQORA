@@ -89,6 +89,12 @@
         "value": "{\"show_usage\": \"low\", \"estimate_cost\": \"low\", \"explain_log\": \"low\", \"list_workspaces\": \"low\", \"render\": \"medium\", \"export\": \"medium\", \"train\": \"medium\", \"start_job\": \"medium\", \"handoff\": \"medium\", \"stop_job\": \"high\", \"delete_files\": \"high\", \"delete_workspace\": \"high\"}"
       },
       "valueType": "JSON"
+    },
+    "regional_languages_enabled": {
+      "defaultValue": {
+        "value": "[\"hi\", \"pa\"]"
+      },
+      "valueType": "JSON"
     }
   }
 }

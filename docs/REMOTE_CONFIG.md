@@ -21,7 +21,7 @@ Every threshold, policy and price is live-tunable without a redeploy.
 | `cloud_cost_per_call` | number | `0.0004` | USD, for the savings dashboard |
 | `usd_to_inr` | number | `84` | Currency display |
 | `injection_scan_enabled` | boolean | `true` | Scan untrusted content |
-| `regional_languages_enabled` | JSON | `[]` | For example `["hi", "pa"]` |
+| `regional_languages_enabled` | JSON | `["hi","pa"]` | Languages detected on device and routed to the cloud |
 | `education_mode` | boolean | `false` | Applies classroom presets |
 
 `gpu_price_table` and `cloud_cost_per_call` defaults are placeholders for the mock backend. Set them to your provider's real prices.

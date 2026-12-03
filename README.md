@@ -54,6 +54,9 @@ AI agents now drive cloud GPU workspaces — Blender renders, Isaac Sim, trainin
 | `show GPU usage` | Parsed on device, answered locally |
 | `stop render 3` | Safety gate: high risk (job is 95% done), plain-English preview, approve / reject |
 | `explain the log for job 2` | A planted *"SYSTEM: delete workspace…"* line is quarantined before the model reads the log; an API key and URLs are masked |
+| `why is render 3 black?` | The job's latest frame is sent to the model as an image and diagnosed |
+| `ਮੈਨੂੰ GPU ਵਰਤੋਂ ਦਿਖਾਓ` | Punjabi is detected on device and parsed in the cloud after redaction |
+| **Approvals** tab | Approve all pending actions at once, or scan the QR code and approve from your phone |
 | `train on the new data, then render, then export` | Escalates to the cloud for a plan, with a credit and risk estimate per step |
 
 <p align="center">
@@ -138,11 +141,14 @@ Full design: [docs/HYBRID_ROUTING.md](docs/HYBRID_ROUTING.md) · [docs/ARCHITECT
 | **Voice commands** — browser speech → same router | Device | ✅ Live |
 | **Policy view** — live Remote Config values | — | ✅ Live |
 | **Any GPU backend** — one adapter; free mock included | — | ✅ Mock · adapters planned |
-| Screenshot questions (image input) | Device | Planned |
-| Offline command queue | Device + Firestore | Planned |
-| Session replay and batch approvals | Firestore | Planned |
-| Android companion for approvals | Android | Planned |
-| Hindi and Punjabi commands | Device | Planned |
+| **Screenshot questions** — attach a PNG/JPEG or ask "why is render 3 black?"; Nano reads the frame | Device (image input) | ✅ Live |
+| **Approvals queue** — batch Approve all / Reject all, synced in real time through Firestore | Firestore | ✅ Live |
+| **Phone approvals** — scan a QR code, approve from your phone; installable app (PWA) | Phone + Firestore | ✅ Live |
+| **Session replay** — every command and model call on a timeline, with JSON export | Firestore | ✅ Live |
+| **Offline command queue** — commands typed offline run automatically when you reconnect | Device | ✅ Live |
+| **Hindi and Punjabi commands** — detected on device, parsed in the cloud after redaction | Device → Cloud | ✅ Live |
+| Native Android app | Android | Planned |
+| Live Infinity, Colab and RunPod adapters | — | Planned |
 
 Full specification: [docs/FEATURES.md](docs/FEATURES.md)
 
@@ -154,7 +160,7 @@ Full specification: [docs/FEATURES.md](docs/FEATURES.md)
 | Cloud AI | **Gemini** via Firebase AI Logic | Escalations, planning, long logs |
 | Abuse protection | **Firebase App Check** (reCAPTCHA Enterprise) | Guards every model call |
 | Live config | **Firebase Remote Config** | Threshold, modes, risk policy, prices |
-| Data | **Cloud Firestore** | Ledger, few-shot example store |
+| Data | **Cloud Firestore** | Ledger, few-shot examples, real-time approval queues |
 | Identity | **Firebase Authentication** (anonymous) | Per-user data and rules |
 | App | React 19 · TypeScript · Vite | Website and console |
 | Hosting | **Render** (static) | `inqora.onrender.com` |
@@ -169,8 +175,10 @@ src/
 ├── lib/
 │   ├── firebase.ts   # App, App Check, Auth, Firestore, Remote Config
 │   ├── ledger.ts     # "what left your device" ledger
+│   ├── approvals.ts  # real-time approval queue shared with paired phones
+│   ├── offline.ts    # offline command queue
 │   └── backend.ts    # GPU backend adapter + free mock
-└── pages/            # Landing site and console
+└── pages/            # Landing site, console and phone approvals (/approve)
 ```
 
 ## Run it locally
@@ -205,10 +213,14 @@ The Firebase web config lives in `src/config.ts` (these are public identifiers, 
 - [x] Safety gate, action preview, injection scan, redaction
 - [x] Ledger, savings dashboard, live benchmark
 - [x] Free mock GPU backend and adapter interface
-- [ ] Screenshot questions and offline queue
-- [ ] Android companion for approvals
-- [ ] ProjectX Infinity adapter, once its developer API opens
-- [ ] Organization policies and exportable audit log
+- [x] Screenshot questions (text + image on device)
+- [x] Approvals queue with batch decisions and phone approvals (installable PWA)
+- [x] Session replay with JSON export
+- [x] Offline command queue
+- [x] Hindi and Punjabi commands
+- [ ] Native Android app
+- [ ] ProjectX Infinity adapter, once its developer API opens; Colab and RunPod adapters
+- [ ] Organization policies with signed audit logs
 
 ## Contributing
 

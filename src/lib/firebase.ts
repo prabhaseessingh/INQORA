@@ -30,6 +30,7 @@ export const DEFAULTS = {
   cloud_cost_per_call: 0.0004,
   usd_to_inr: 84,
   injection_scan_enabled: true,
+  regional_languages_enabled: JSON.stringify(["hi", "pa"]),
   gpu_price_table: JSON.stringify({ T4: 1, L4: 2, A10G: 3, A100: 8, H100: 14 }),
   risk_policy: JSON.stringify({
     show_usage: "low", estimate_cost: "low", explain_log: "low", list_workspaces: "low",

@@ -19,6 +19,6 @@ Judges evaluate only the first three minutes. Every scene shows the ledger so th
 - [ ] Chrome 139+ with the Gemini Nano flag enabled and the model already downloaded
 - [ ] App Check debug token registered
 - [ ] Mock backend seeded with a long log, an injected log and a black render
-- [ ] Android companion signed in with the same account
+- [ ] Phone paired by scanning the QR code in the Approvals tab
 - [ ] Ledger panel visible in every scene
 - [ ] English voice-over or subtitles; uploaded publicly to YouTube

@@ -5,19 +5,24 @@ import { backend, workspaceOf } from "../lib/backend";
 import { cfg, cfgJson, configured, ensureUser, loadRemoteConfig } from "../lib/firebase";
 import { ledger, type LedgerEntry } from "../lib/ledger";
 import { deviceAvailability, prepareDeviceModel, type DeviceState, type RoutingMode } from "../ai/models";
-import { execute, handle, learnedCount, loadExamples, type Turn } from "../ai/engine";
+import { askAboutImage, execute, handle, learnedCount, loadExamples, type Turn } from "../ai/engine";
+import { createApproval, decide as decideApproval, markDone, pairId, phoneLink, watchApprovals, type Approval } from "../lib/approvals";
+import { offlineQueue } from "../lib/offline";
+import QRCode from "qrcode";
 import { GOLDEN, runBench, type BenchRow } from "../ai/bench";
 
 const SUGGESTIONS = [
   "show GPU usage",
   "stop render 3",
   "explain the log for job 2",
-  "what would 3 hours on an H100 cost",
+  "why is render 3 black?",
   "train on the new data, then render, then export",
-  "hand blender-studio to Priya",
+  "what would 3 hours on an H100 cost",
+  "ਮੈਨੂੰ GPU ਵਰਤੋਂ ਦਿਖਾਓ",
+  "जॉब 2 का लॉग समझाओ",
 ];
 
-type Tab = "console" | "savings" | "benchmark" | "policy";
+type Tab = "console" | "approvals" | "replay" | "savings" | "benchmark" | "policy";
 
 function useLedger() {
   return useSyncExternalStore(ledger.subscribe, ledger.snapshot);
@@ -50,6 +55,13 @@ export default function Console() {
   const [listening, setListening] = useState(false);
   const entries = useLedger();
   useBackendTick();
+  const net = useSyncExternalStore(offlineQueue.subscribe, offlineQueue.snapshot);
+  const offline = net.startsWith("true");
+  const [pair] = useState(() => pairId());
+  const [approvals, setApprovals] = useState<Approval[]>([]);
+  const turnsRef = useRef<Turn[]>([]);
+  turnsRef.current = turns;
+  const fileRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -69,14 +81,58 @@ export default function Console() {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [turns]);
 
+  // Approvals: decisions can come from this console or from a paired phone.
+  useEffect(() => {
+    if (!ready || !uid) return;
+    return watchApprovals(pair, (list) => {
+      setApprovals(list);
+      for (const a of list) {
+        const t = turnsRef.current.find((x) => x.id === a.id);
+        if (!t?.action || t.action.status !== "pending") continue;
+        if (a.status === "approved") {
+          const act = { ...t.action };
+          execute(act);
+          markDone(pair, a.id, act.result ?? "Done.").catch(() => {});
+          setTurns((prev) => prev.map((x) => (x.id === a.id ? { ...x, action: act, approvedOn: a.decidedOn } : x)));
+        } else if (a.status === "rejected") {
+          setTurns((prev) => prev.map((x) => (x.id === a.id && x.action ? { ...x, action: { ...x.action, status: "rejected" }, approvedOn: a.decidedOn } : x)));
+        }
+      }
+    });
+  }, [ready, uid, pair]);
+
+  // Offline queue: replay queued commands when the connection returns.
+  useEffect(() => {
+    if (!ready || offline || busy || offlineQueue.items.length === 0) return;
+    const items = offlineQueue.drain();
+    (async () => {
+      for (const q of items) await submit(q.input, true);
+    })();
+  }, [ready, offline, busy]);
+
   const locked = configured && (cfg("routing_mode_locked") as boolean);
 
-  async function submit(text: string) {
+  function upsert(t: Turn) {
+    setTurns((prev) => {
+      const i = prev.findIndex((x) => x.id === t.id);
+      if (i === -1) return [...prev, t];
+      const next = [...prev];
+      next[i] = t;
+      return next;
+    });
+  }
+
+  async function submit(text: string, fromQueue = false) {
     const q = text.trim();
-    if (!q || busy) return;
+    if (!q || (busy && !fromQueue)) return;
     setInput("");
+    if (offlineQueue.offline) {
+      offlineQueue.add(q);
+      upsert({ id: crypto.randomUUID(), input: q, at: Date.now(), status: "done", steps: [{ label: "Offline queue", source: "local_rules", detail: "stored on this device" }], queued: true, answer: "You're offline. Queued — it runs automatically when you're back online, and passes the safety gate again." });
+      return;
+    }
     setBusy(true);
-    await handle(q, mode, uid, (t) =>
+    const done = await handle(q, mode, uid, (t) =>
       setTurns((prev) => {
         const i = prev.findIndex((x) => x.id === t.id);
         if (i === -1) return [...prev, t];
@@ -85,10 +141,25 @@ export default function Console() {
         return next;
       }),
     );
+    if (done.action?.status === "pending" && uid) {
+      createApproval(pair, { id: done.id, intent: done.action.command.intent, risk: done.action.risk, preview: done.action.preview, credits: done.action.credits, input: q }).catch(() => {});
+    }
+    setBusy(false);
+  }
+
+  async function attach(file: File) {
+    setBusy(true);
+    const q = input.trim();
+    setInput("");
+    await askAboutImage(q, file, mode, upsert);
     setBusy(false);
   }
 
   function decide(turnId: string, approve: boolean) {
+    if (uid && approvals.some((a) => a.id === turnId)) {
+      decideApproval(pair, [turnId], approve ? "approved" : "rejected", "console").catch(() => {});
+      return;
+    }
     setTurns((prev) =>
       prev.map((t) => {
         if (t.id !== turnId || !t.action) return t;
@@ -132,11 +203,15 @@ export default function Console() {
       <header className="topbar">
         <a href="/" onClick={(e) => { e.preventDefault(); go("/"); }}><Wordmark size={24} /></a>
         <nav className="tabs">
-          {(["console", "savings", "benchmark", "policy"] as Tab[]).map((t) => (
-            <button key={t} className={`tab ${tab === t ? "on" : ""}`} onClick={() => setTab(t)}>
-              {t[0].toUpperCase() + t.slice(1)}
-            </button>
-          ))}
+          {(["console", "approvals", "replay", "savings", "benchmark", "policy"] as Tab[]).map((t) => {
+            const pending = t === "approvals" ? approvals.filter((a) => a.status === "pending").length : 0;
+            return (
+              <button key={t} className={`tab ${tab === t ? "on" : ""}`} onClick={() => setTab(t)}>
+                {t[0].toUpperCase() + t.slice(1)}
+                {pending > 0 && <span className="badge">{pending}</span>}
+              </button>
+            );
+          })}
         </nav>
         <div className="topbar-right">
           <div className={`seg ${locked ? "locked" : ""}`} title={locked ? "Locked by your organization (Remote Config)" : "Routing mode"}>
@@ -146,6 +221,7 @@ export default function Console() {
               </button>
             ))}
           </div>
+          {offline && <span className="pill pill-warn"><span className="dot dot-warn" /> Offline · {offlineQueue.items.length} queued</span>}
           <DevicePill state={device} />
         </div>
       </header>
@@ -232,6 +308,10 @@ export default function Console() {
                 placeholder={ready ? "Ask or command… e.g. “render frames 1–240 on blender-studio”" : "Connecting…"}
                 disabled={!ready}
               />
+              <input ref={fileRef} type="file" accept="image/png,image/jpeg" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) attach(f); e.target.value = ""; }} />
+              <button type="button" className="icon-btn" onClick={() => fileRef.current?.click()} title="Ask about a screenshot (PNG or JPEG)" disabled={!ready || busy}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="11" r="2" /><path d="m21 17-5-5-8 8" /></svg>
+              </button>
               <button type="button" className={`icon-btn ${listening ? "rec" : ""}`} onClick={voice} title="Voice command" disabled={!ready}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
               </button>
@@ -253,6 +333,8 @@ export default function Console() {
         </div>
       )}
 
+      {tab === "approvals" && <Approvals pair={pair} approvals={approvals} enabled={!!uid} />}
+      {tab === "replay" && <Replay turns={turns} entries={entries} />}
       {tab === "savings" && <Savings entries={entries} />}
       {tab === "benchmark" && <Benchmark device={device} />}
       {tab === "policy" && <Policy mode={mode} />}
@@ -287,7 +369,8 @@ function DevicePill({ state }: { state: DeviceState }) {
 function TurnView({ t, onDecide }: { t: Turn; onDecide: (id: string, ok: boolean) => void }) {
   return (
     <div className="turn fade-in">
-      <div className="q">{t.input}</div>
+      <div className="q">{t.input}{t.queued && <span className="queued">queued</span>}</div>
+      {t.image && <img className="turn-img" src={t.image} alt="Frame sent to the model" />}
       <div className="trace">
         {t.steps.map((s, i) => (
           <div className="trace-row" key={i}>
@@ -337,7 +420,7 @@ function TurnView({ t, onDecide }: { t: Turn; onDecide: (id: string, ok: boolean
             </div>
           )}
           {t.action.status === "rejected" && <div className="dim">Rejected. Nothing ran.</div>}
-          {t.action.status === "done" && <div className="ok">✓ {t.action.result}</div>}
+          {t.action.status === "done" && <div className="ok">✓ {t.action.result}{t.approvedOn === "phone" && <span className="dim"> · approved on phone</span>}</div>}
         </div>
       )}
       {t.error && <div className="err">{t.error}</div>}
@@ -479,12 +562,137 @@ function Policy({ mode }: { mode: RoutingMode }) {
     <div className="page">
       <h2>Policy</h2>
       <p className="dim">Live values from Firebase Remote Config. Change them in the console and the app picks them up without a redeploy.</p>
+      <OfflineToggle />
       <div className="grid2">
         <table className="tbl"><tbody>{rows.map(([k, v]) => <tr key={k}><td className="mono">{k}</td><td className="mono">{v}</td></tr>)}</tbody></table>
         <div>
           <table className="tbl"><thead><tr><th>Action</th><th>Risk</th></tr></thead><tbody>{Object.entries(risk).map(([k, v]) => <tr key={k}><td className="mono">{k}</td><td><span className={`risk risk-${v}`}>{v}</span></td></tr>)}</tbody></table>
           <table className="tbl" style={{ marginTop: 16 }}><thead><tr><th>GPU</th><th>Credits / hour</th></tr></thead><tbody>{Object.entries(prices).map(([k, v]) => <tr key={k}><td className="mono">{k}</td><td className="mono">{v}</td></tr>)}</tbody></table>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function OfflineToggle() {
+  const net = useSyncExternalStore(offlineQueue.subscribe, offlineQueue.snapshot);
+  const sim = offlineQueue.simulated;
+  return (
+    <div className="toggle-row">
+      <div>
+        <b>Simulate offline</b>
+        <div className="dim small">Commands typed while offline are queued on this device and run when the connection returns. Status: {net.startsWith("true") ? "offline" : "online"}.</div>
+      </div>
+      <button className={`switch ${sim ? "on" : ""}`} onClick={() => offlineQueue.setSimulated(!sim)} aria-pressed={sim}><i /></button>
+    </div>
+  );
+}
+
+function Approvals({ pair, approvals, enabled }: { pair: string; approvals: Approval[]; enabled: boolean }) {
+  const [qr, setQr] = useState("");
+  const link = phoneLink(pair);
+  useEffect(() => {
+    QRCode.toDataURL(link, { margin: 1, width: 360, color: { dark: "#0A0A0E", light: "#F5F5F7" } }).then(setQr).catch(() => {});
+  }, [link]);
+  const pending = approvals.filter((a) => a.status === "pending");
+  const history = approvals.filter((a) => a.status !== "pending");
+  return (
+    <div className="page">
+      <h2>Approvals</h2>
+      <p className="dim">High-risk agent actions wait here. Approve them one at a time, all at once, or from your phone.</p>
+      <div className="grid2" style={{ marginTop: 24 }}>
+        <div>
+          <div className="row-between">
+            <div className="panel-title" style={{ margin: 0 }}>Pending <span className="mono dim">{pending.length}</span></div>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button className="btn btn-sm btn-danger" disabled={!pending.length || !enabled} onClick={() => decideApproval(pair, pending.map((a) => a.id), "approved", "console")}>Approve all</button>
+              <button className="btn btn-sm btn-ghost" disabled={!pending.length || !enabled} onClick={() => decideApproval(pair, pending.map((a) => a.id), "rejected", "console")}>Reject all</button>
+            </div>
+          </div>
+          {!pending.length && <div className="empty-card dim">Nothing waiting. Try “stop render 3” in the console.</div>}
+          {pending.map((a) => <ApprovalCard key={a.id} a={a} pair={pair} on="console" />)}
+          {history.length > 0 && <div className="panel-title" style={{ marginTop: 26 }}>History</div>}
+          {history.slice(0, 12).map((a) => <ApprovalCard key={a.id} a={a} pair={pair} on="console" />)}
+        </div>
+        <div className="stat pair">
+          <div className="panel-title">Approve from your phone</div>
+          {qr && <img src={qr} alt="QR code for the phone approval page" className="qr" />}
+          <p className="dim small">Scan to open your approval queue on a phone. It installs as an app (Add to Home Screen). Anyone with this link can approve, so share it only with your own devices.</p>
+          <div className="mono small linkbox">{link}</div>
+          <button className="btn btn-sm" onClick={() => navigator.clipboard?.writeText(link)}>Copy link</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function ApprovalCard({ a, pair, on }: { a: Approval; pair: string; on: "console" | "phone" }) {
+  return (
+    <div className={`action action-${a.risk} fade-in`} style={{ marginTop: 12 }}>
+      <div className="action-top">
+        <span className={`risk risk-${a.risk}`}>{a.risk} risk</span>
+        <span className="mono">{a.intent}</span>
+        {a.credits > 0 && <span className="mono dim">~{a.credits} credits</span>}
+        <span className="mono dim right">{a.status}{a.decidedOn ? ` · ${a.decidedOn}` : ""}</span>
+      </div>
+      <div className="dim small">“{a.input}”</div>
+      <div className="action-preview">{a.preview}</div>
+      {a.status === "pending" && (
+        <div className="action-btns">
+          <button className="btn btn-sm btn-danger" onClick={() => decideApproval(pair, [a.id], "approved", on)}>Approve</button>
+          <button className="btn btn-sm btn-ghost" onClick={() => decideApproval(pair, [a.id], "rejected", on)}>Reject</button>
+        </div>
+      )}
+      {a.status === "done" && a.result && <div className="ok">✓ {a.result}</div>}
+      {a.status === "rejected" && <div className="dim small">Rejected. Nothing ran.</div>}
+    </div>
+  );
+}
+
+type ReplayItem = { at: number; kind: "command" | "call"; title: string; detail: string; source?: string };
+
+function Replay({ turns, entries }: { turns: Turn[]; entries: LedgerEntry[] }) {
+  const items: ReplayItem[] = useMemo(() => {
+    const a: ReplayItem[] = turns.map((t) => ({ at: t.at, kind: "command", title: t.input, detail: t.action ? `${t.action.command.intent} · ${t.action.risk} risk · ${t.action.status}` : t.command?.intent ?? (t.queued ? "queued offline" : t.status) }));
+    const b: ReplayItem[] = entries.map((e) => ({ at: e.at, kind: "call", title: e.task, detail: `${e.reason.replace(/_/g, " ")}${Object.keys(e.redactions).length ? ` · masked ${Object.values(e.redactions).reduce((x, y) => x + y, 0)}` : ""} · ${fmtMs(e.latencyMs)}`, source: e.source }));
+    return [...a, ...b].sort((x, y) => x.at - y.at);
+  }, [turns, entries]);
+  const [pos, setPos] = useState(items.length);
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => { if (!playing) setPos(items.length); }, [items.length]);
+  useEffect(() => {
+    if (!playing) return;
+    if (pos >= items.length) { setPlaying(false); return; }
+    const id = setTimeout(() => setPos((p) => p + 1), 450);
+    return () => clearTimeout(id);
+  }, [playing, pos, items.length]);
+  function exportJson() {
+    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), sessionId: ledger.sessionId, commands: turns.map(({ image, ...t }) => t), ledger: entries }, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `inqora-session-${ledger.sessionId}.json`;
+    a.click();
+  }
+  const t0 = items[0]?.at ?? Date.now();
+  return (
+    <div className="page">
+      <h2>Session replay</h2>
+      <p className="dim">Every command and every model call in this session, in order. Ledger entries are also stored in Firestore for audit.</p>
+      <div className="bench-actions">
+        <button className="btn btn-sm" disabled={!items.length || playing} onClick={() => { setPos(0); setPlaying(true); }}>▶ Replay</button>
+        <button className="btn btn-sm btn-ghost" disabled={!items.length} onClick={exportJson}>Export JSON</button>
+        <span className="mono dim small">{Math.min(pos, items.length)} / {items.length} events</span>
+      </div>
+      {!items.length && <div className="empty-card dim">Run a few commands in the console, then come back.</div>}
+      <div className="timeline">
+        {items.slice(0, pos).map((it, i) => (
+          <div className={`tl-row fade-in ${it.kind}`} key={i}>
+            <span className="mono dim tl-time">+{((it.at - t0) / 1000).toFixed(1)}s</span>
+            {it.kind === "call" ? <SrcChip s={it.source!} /> : <span className="src src-cmd">COMMAND</span>}
+            <span className="tl-title">{it.title}</span>
+            <span className="mono dim small">{it.detail}</span>
+          </div>
+        ))}
       </div>
     </div>
   );

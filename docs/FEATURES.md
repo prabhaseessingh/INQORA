@@ -51,7 +51,8 @@ Regex rules for paths, emails, keys and tokens, plus Nano for identifiers and sc
 A live panel of every model call: time, task, `inferenceSource`, routing reason, redaction count, latency and estimated cost.
 
 ### 11. Session replay ⚪
-A timeline view over Firestore: commands, routes, approvals, backend results and credits. Exportable as JSON for audits.
+The **Replay** tab merges every command and every model call into one timeline, plays it back step by step, and exports the session as JSON (commands plus ledger). Ledger entries are also written to Firestore for audit.
+- **Status:** live
 
 ---
 
@@ -77,19 +78,22 @@ Runs the golden set (see [BENCHMARK.md](BENCHMARK.md)) in the app and shows loca
 The browser's speech recognition turns speech into text, and the text goes through the same router. Audio itself is never sent to a model.
 
 ### 17. Screenshot questions 🟢
-Capture the workspace viewport as PNG and ask about it. The on-device model accepts text plus JPEG or PNG images; anything larger falls back to the cloud.
+Attach a PNG or JPEG with the image button, or ask about a job's frame ("why is render 3 black?"). The image goes to Gemini Nano as image input (`expectedInputs: text + image`); if the on-device model isn't available, the cloud fallback answers. The model is told to treat any text inside the image as data.
+- **Status:** live
 
 ### 18. Any GPU backend
 A single `GpuBackend` interface with Infinity, Colab, RunPod and a free mock. See [GPU_BACKENDS.md](GPU_BACKENDS.md).
 
 ### 19. Offline command queue 🟢
-With no network, the router still parses on device. Commands are written to Firestore's offline cache and run when the connection returns, after passing the safety gate again.
+When the browser is offline (or offline is simulated from the **Policy** tab), commands are stored on the device and shown as *queued*. When the connection returns they run in order, and each one passes the safety gate again.
+- **Status:** live
 
 ### 20. Handoff briefing 🟢🟣
 A "where I left off" note: open jobs, last commands, unresolved errors. Drafted on device; long histories are summarised in the cloud.
 
 ### 21. Batch approvals
-Queued risky actions can be approved or rejected together, on the web or on Android.
+High-risk actions are written to a real-time approval queue in Firestore. The **Approvals** tab shows everything pending with **Approve all** / **Reject all**, plus history.
+- **Status:** live
 
 ### 22. Model-readiness screen
 Shows whether the on-device model is available, downloading (with progress) or unsupported, and states that the cloud fallback is active.
@@ -97,8 +101,10 @@ Shows whether the on-device model is available, downloading (with progress) or u
 ### 23. Education mode
 Remote Config presets for classrooms: low credit caps, Private mode locked, approval required for every launch.
 
-### 24. Android companion
-Job status and approvals on a phone, reading and writing the same Firestore `approvals/` collection.
+### 24. Phone approvals (installable PWA)
+The Approvals tab shows a QR code. Scanning it opens `/approve` on a phone, paired to the same queue through a long random pair ID. Decisions sync to the console instantly, and the page installs to the home screen (web manifest + service worker). A native Android app is still planned.
+- **Status:** live (PWA)
 
-### 25. Regional-language commands 🟢
-Hindi and Punjabi command parsing, switched on per language with `regional_languages_enabled` only after it passes its section of the golden set.
+### 25. Hindi and Punjabi commands
+Devanagari (Hindi) and Gurmukhi (Punjabi) are detected on the device. The on-device model is English-only, so these requests are redacted and parsed in the cloud; Private mode refuses them with an explanation. Controlled by `regional_languages_enabled` in Remote Config.
+- **Status:** live

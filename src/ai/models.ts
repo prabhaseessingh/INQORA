@@ -37,6 +37,39 @@ export const Models = {
   onlyCloud: (schema?: object) => model("cloud", InferenceMode.ONLY_IN_CLOUD, schema),
 };
 
+const visionCache = new Map<string, GenerativeModel>();
+
+/** Text + image model. On device, Gemini Nano accepts JPEG/PNG images; the cloud handles anything else. */
+export function visionModel(mode: RoutingMode): GenerativeModel {
+  const im = mode === "private" ? InferenceMode.ONLY_ON_DEVICE : mode === "max_quality" ? InferenceMode.ONLY_IN_CLOUD : InferenceMode.PREFER_ON_DEVICE;
+  const k = `${im}:${cfg("cloud_model")}`;
+  let m = visionCache.get(k);
+  if (!m) {
+    m = getGenerativeModel(ai, {
+      mode: im,
+      onDeviceParams: {
+        createOptions: {
+          expectedInputs: [{ type: "text", languages: ["en"] }, { type: "image" }],
+          expectedOutputs: [{ type: "text", languages: ["en"] }],
+        },
+      },
+      inCloudParams: { model: cfg("cloud_model"), generationConfig: { temperature: 0.3 } },
+    });
+    visionCache.set(k, m);
+  }
+  return m;
+}
+
+/** One multimodal call (text + one image), timed and tagged with where it ran. */
+export async function generateWithImage(m: GenerativeModel, prompt: string, image: { mimeType: string; data: string }): Promise<CallResult> {
+  if (!configured) throw new Error("Firebase is not configured");
+  const t0 = performance.now();
+  const res = await m.generateContent([prompt, { type: "inlineData", inlineData: image }]);
+  const latencyMs = Math.round(performance.now() - t0);
+  const source: Source = res.response.inferenceSource === "on_device" ? "on_device" : "in_cloud";
+  return { text: res.response.text(), source, latencyMs };
+}
+
 export function modelFor(mode: RoutingMode, schema?: object) {
   if (mode === "private") return Models.onlyDevice(schema);
   if (mode === "max_quality") return Models.onlyCloud(schema);
